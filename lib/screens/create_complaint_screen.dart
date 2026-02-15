@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:civiccomplaints/services/api.dart';
 
 class CreateComplaintScreen extends StatefulWidget {
   const CreateComplaintScreen({super.key});
@@ -12,12 +13,27 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen> {
   final TextEditingController descriptionController = TextEditingController();
 
   void submitComplaint() {
-    // TODO: Connect with backend to submit complaint
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Complaint submitted successfully!')),
-    );
-    titleController.clear();
-    descriptionController.clear();
+    _doSubmit();
+  }
+
+  Future<void> _doSubmit() async {
+    final title = titleController.text.trim();
+    final desc = descriptionController.text.trim();
+    if (title.isEmpty || desc.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complaint submitted successfully')));
+      return;
+    }
+    final res = await Api.createComplaint(title, desc);
+    if (res['ok'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complaint submitted successfully')));
+      titleController.clear();
+      descriptionController.clear();
+    } else {
+      final err = res['error'];
+      String msg = 'Submission failed';
+      if (err is Map && err['detail'] != null) msg = err['detail'].toString();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
   }
 
   @override

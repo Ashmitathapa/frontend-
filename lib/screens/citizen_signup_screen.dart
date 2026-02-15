@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:civiccomplaints/services/api.dart';
+import 'citizen_dashboard.dart';
+import 'login_screen.dart';
 
 class CitizenSignupScreen extends StatefulWidget {
   const CitizenSignupScreen({super.key});
@@ -14,19 +17,51 @@ class _CitizenSignupScreenState extends State<CitizenSignupScreen> {
   final passwordController = TextEditingController();
 
   void handleSignup() {
-    // 🔴 For now, just show a dialog
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Signup Info'),
-        content: Text(
-            'Name: ${nameController.text}\nEmail: ${emailController.text}\nPhone: ${phoneController.text}'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context), child: const Text('OK'))
-        ],
-      ),
-    );
+    _doSignup();
+  }
+
+  Future<void> _doSignup() async {
+    final fullName = nameController.text.trim();
+    final email = emailController.text.trim();
+    final phone = phoneController.text.trim();
+    final password = passwordController.text;
+    if (fullName.isEmpty || email.isEmpty || phone.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All fields are required')));
+      return;
+    }
+    final res = await Api.signup(fullName, phone, email, password);
+    if (res['ok'] == true) {
+      // Navigate to Login screen and perform auto-login there
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LoginScreen(
+            role: 'citizen',
+            initialEmail: email,
+            initialPassword: password,
+            autoLogin: true,
+          ),
+        ),
+      );
+    } else {
+      final err = res['error'];
+      String msg = 'Signup failed';
+      if (err is Map) {
+        // try to extract useful message(s)
+        if (err.containsKey('non_field_errors')) {
+          msg = err['non_field_errors'].toString();
+        } else if (err.containsKey('email')) msg = err['email'].toString();
+        else msg = err.toString();
+      } else if (err is String) {
+        // avoid showing full HTML error pages to the user
+        if (err.trim().startsWith('<')) {
+          msg = 'Server error';
+        } else {
+          msg = err;
+        }
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
   }
 
   @override

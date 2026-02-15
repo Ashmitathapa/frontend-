@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:civiccomplaints/services/api.dart';
 
 import 'citizen_dashboard.dart';
 import 'authority_dashboard.dart';
@@ -6,8 +7,11 @@ import 'citizen_signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final String role; // 'citizen' or 'authority'
+  final String? initialEmail;
+  final String? initialPassword;
+  final bool autoLogin;
 
-  const LoginScreen({super.key, required this.role});
+  const LoginScreen({super.key, required this.role, this.initialEmail, this.initialPassword, this.autoLogin = false});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -17,22 +21,63 @@ class _LoginScreenState extends State<LoginScreen> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialEmail != null) emailController.text = widget.initialEmail!;
+    if (widget.initialPassword != null) passwordController.text = widget.initialPassword!;
+    if (widget.autoLogin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _doLogin();
+      });
+    }
+  }
+
   void handleLogin() {
-    // 🔴 HARD-CODED LOGIN (for now)
-    if (widget.role == 'citizen') {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) =>  CitizenDashboard(citizenName: emailController.text),
-        ),
-      );
+    _doLogin();
+  }
+
+  Future<void> _doLogin() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email and password are required')));
+      return;
+    }
+
+    final res = await Api.login(email, password, widget.role);
+    if (res['ok'] == true) {
+      if (widget.role == 'citizen') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CitizenDashboard(citizenName: email),
+          ),
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AuthorityDashboard(authorityName: email),
+          ),
+        );
+      }
     } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) =>  AuthorityDashboard(authorityName: emailController.text),
-        ),
-      );
+      final error = res['error'];
+      String msg = 'Login failed';
+      if (error is Map) {
+        if (error.containsKey('error')) {
+          msg = error['error'].toString();
+        } else if (error.containsKey('detail')) msg = error['detail'].toString();
+        else msg = error.toString();
+      } else if (error is String) {
+        if (error.trim().startsWith('<')) {
+          msg = 'Server error';
+        } else {
+          msg = error;
+        }
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 
